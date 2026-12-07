@@ -1,0 +1,270 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>日本語 敬語 丁寧語・尊敬語・謙譲語 レベル分けクイズ</title>
+<script src="https://cdn.tailwindcss.com"></script>
+<style>
+  body { background: #0f172a; }
+  .choice-btn { transition: all 0.15s; border: 2px solid transparent; }
+  .correct { background: #14532d !important; border-color: #22c55e !important; }
+  .wrong { background: #450a0a !important; border-color: #ef4444 !important; }
+  .reveal { background: #14532d !important; border-color: #4ade80 !important; }
+</style>
+</head>
+<body class="min-h-screen text-white p-4">
+<div class="max-w-lg mx-auto">
+  <h1 class="text-2xl font-bold text-center mb-1 text-green-300">🎌 敬語レベル分けクイズ</h1>
+  <p class="text-center text-slate-400 text-sm mb-4">丁寧語・尊敬語・謙譲語・丁重語を識別しよう</p>
+
+  <!-- Filter + Stats bar -->
+  <div class="bg-slate-800 rounded-lg p-3 mb-3">
+    <div class="flex gap-2 mb-2 flex-wrap">
+      <span class="text-slate-400 text-xs self-center">場面:</span>
+      <button onclick="setFilter('all')" id="filter-all" class="filter-btn active text-xs px-3 py-1 rounded-full bg-green-700 text-white">全て</button>
+      <button onclick="setFilter('電話')" id="filter-電話" class="filter-btn text-xs px-3 py-1 rounded-full bg-slate-600 text-slate-300 hover:bg-slate-500">📞 電話</button>
+      <button onclick="setFilter('メール')" id="filter-メール" class="filter-btn text-xs px-3 py-1 rounded-full bg-slate-600 text-slate-300 hover:bg-slate-500">📧 メール</button>
+      <button onclick="setFilter('対面')" id="filter-対面" class="filter-btn text-xs px-3 py-1 rounded-full bg-slate-600 text-slate-300 hover:bg-slate-500">🤝 対面</button>
+    </div>
+    <div class="flex justify-between text-xs">
+      <span class="text-slate-300">スコア: <span id="scoreDisplay" class="text-green-400 font-bold">0/0</span></span>
+      <span class="text-slate-300">🏆 最高: <span id="highScoreDisplay" class="text-purple-400 font-bold">0</span></span>
+    </div>
+  </div>
+
+  <!-- Progress -->
+  <div class="bg-slate-700 rounded-full h-2 mb-4" role="progressbar" aria-label="進捗">
+    <div id="progressBar" class="bg-green-400 h-2 rounded-full transition-all" style="width:0%"></div>
+  </div>
+
+  <!-- Quiz card -->
+  <div id="quizArea" class="bg-slate-800 rounded-xl p-6">
+    <div class="flex justify-between items-center mb-4">
+      <span id="questionNum" class="text-slate-500 text-xs">問題 1/10</span>
+      <span id="sceneBadge" class="text-xs bg-slate-700 px-2 py-1 rounded-full text-slate-400"></span>
+    </div>
+
+    <div class="text-center mb-6">
+      <p class="text-slate-400 text-xs mb-2">次のフレーズの敬語の種類は？</p>
+      <div class="bg-slate-700 rounded-lg p-4">
+        <p id="phraseDisplay" class="text-xl font-bold text-white leading-relaxed"></p>
+        <p id="plainDisplay" class="text-slate-400 text-sm mt-1"></p>
+      </div>
+    </div>
+
+    <!-- 4 choices -->
+    <div id="choicesArea" class="grid grid-cols-2 gap-3 mb-4"></div>
+
+    <!-- Legend -->
+    <div class="grid grid-cols-2 gap-1 text-xs text-slate-500 mb-4">
+      <span>🔵 丁寧語: です・ます体</span>
+      <span>🟡 尊敬語: 相手の行動を高める</span>
+      <span>🟢 謙譲語: 自分の行動を低める</span>
+      <span>🟣 丁重語: 丁寧な自己表現</span>
+    </div>
+
+    <!-- Feedback -->
+    <div id="feedbackArea" class="hidden p-4 rounded-lg bg-slate-700">
+      <div id="feedbackResult" class="font-bold text-lg mb-1"></div>
+      <div id="feedbackType" class="text-sm font-semibold mb-1"></div>
+      <div id="feedbackExplanation" class="text-sm text-slate-300"></div>
+    </div>
+    <button id="nextBtn" onclick="nextQuestion()" class="hidden mt-3 w-full bg-green-600 hover:bg-green-500 text-white font-bold py-2 rounded-lg">
+      次の問題 →
+    </button>
+  </div>
+
+  <!-- Results -->
+  <div id="resultsArea" class="hidden bg-slate-800 rounded-xl p-6 text-center">
+    <div class="text-5xl mb-3">📜</div>
+    <h2 class="text-2xl font-bold text-green-300 mb-2">ラウンド終了！</h2>
+    <div class="text-4xl font-mono font-bold mb-1"><span id="finalScore">0</span>/10</div>
+    <div id="rankMsg" class="text-lg mb-4"></div>
+    <button onclick="startQuiz()" class="w-full bg-green-600 hover:bg-green-500 text-white font-bold py-3 rounded-lg">🔄 もう一度</button>
+  </div>
+</div>
+
+<script>
+const TYPES = ['丁寧語', '尊敬語', '謙譲語', '丁重語'];
+const TYPE_COLORS = {
+  '丁寧語': 'text-blue-300',
+  '尊敬語': 'text-yellow-300',
+  '謙譲語': 'text-green-300',
+  '丁重語': 'text-purple-300',
+};
+
+const PHRASES = [
+  // 丁寧語
+  { phrase: 'ありがとうございます', plain: 'ありがとう', type: '丁寧語', scene: '対面', explanation: '「ございます」をつけることで丁寧にしている。ます・です体の代表例。' },
+  { phrase: 'よろしくお願いいたします', plain: 'よろしく', type: '丁寧語', scene: 'メール', explanation: '「お願いします」の丁寧な形。広く使われる締め表現。' },
+  { phrase: 'お疲れ様でございます', plain: 'お疲れ様', type: '丁寧語', scene: '対面', explanation: 'です→でございますで格調が上がる丁寧語。' },
+  { phrase: 'かしこまりました', plain: 'わかりました', type: '丁寧語', scene: '電話', explanation: '承知・了解の最高丁寧形。電話応対でよく使う。' },
+  { phrase: '少々お待ちください', plain: 'ちょっと待って', type: '丁寧語', scene: '電話', explanation: '依頼表現のお〜くださいを使った丁寧語。' },
+  { phrase: 'ご不便をおかけして申し訳ありません', plain: '不便をかけてごめんなさい', type: '丁寧語', scene: 'メール', explanation: '謝罪の丁寧語。「申し訳ありません」は謝罪定型。' },
+  { phrase: 'ご確認のほどよろしくお願いいたします', plain: '確認してください', type: '丁寧語', scene: 'メール', explanation: 'お願いいたしますの丁寧形。メールの締めに多用。' },
+  { phrase: 'お世話になっております', plain: 'いつもお世話になっています', type: '丁寧語', scene: 'メール', explanation: 'ビジネスメール冒頭の定型丁寧語。' },
+  // 尊敬語
+  { phrase: '先生がいらっしゃいます', plain: '先生がいます', type: '尊敬語', scene: '対面', explanation: '「いる」の尊敬語は「いらっしゃる」。相手・第三者の存在を高める。' },
+  { phrase: '社長がおっしゃいました', plain: '社長が言いました', type: '尊敬語', scene: '対面', explanation: '「言う」の尊敬語は「おっしゃる」。' },
+  { phrase: 'ご覧になりましたか', plain: '見ましたか', type: '尊敬語', scene: '電話', explanation: '「見る」の尊敬語は「ご覧になる」。' },
+  { phrase: 'お召し上がりください', plain: '食べてください', type: '尊敬語', scene: '対面', explanation: '「食べる」の尊敬語は「召し上がる」。' },
+  { phrase: '部長はもうお帰りになりました', plain: '部長はもう帰りました', type: '尊敬語', scene: '電話', explanation: '「帰る」の尊敬語はお〜になる形。' },
+  { phrase: 'ご存知でしょうか', plain: '知っていますか', type: '尊敬語', scene: 'メール', explanation: '「知っている」の尊敬語は「ご存知」。' },
+  { phrase: 'お読みになりましたか', plain: '読みましたか', type: '尊敬語', scene: 'メール', explanation: '「読む」の尊敬語はお〜になる形。' },
+  { phrase: '先生がお越しになります', plain: '先生が来ます', type: '尊敬語', scene: '対面', explanation: '「来る」の尊敬語は「お越しになる」「いらっしゃる」。' },
+  // 謙譲語
+  { phrase: '私がご案内いたします', plain: '私が案内します', type: '謙譲語', scene: '対面', explanation: '「案内する」の謙譲語は「ご案内いたす」。自分の行動を低める。' },
+  { phrase: '先ほど拝見しました', plain: 'さっき見ました', type: '謙譲語', scene: '対面', explanation: '「見る」の謙譲語は「拝見する」。' },
+  { phrase: 'お伺いしてもよろしいでしょうか', plain: '聞いてもいいですか', type: '謙譲語', scene: '電話', explanation: '「聞く・訪問する」の謙譲語は「お伺いする」。' },
+  { phrase: '私どもがお届けいたします', plain: '私たちが届けます', type: '謙譲語', scene: 'メール', explanation: '「届ける」の謙譲語はお〜いたす形。' },
+  { phrase: 'ご連絡申し上げます', plain: '連絡します', type: '謙譲語', scene: 'メール', explanation: '「する」の謙譲語は「申し上げる」「いたす」。' },
+  { phrase: 'こちらでお預かりいたします', plain: 'ここで預かります', type: '謙譲語', scene: '対面', explanation: '「預かる」の謙譲語はお〜いたす形。' },
+  { phrase: '先生にお目にかかりました', plain: '先生に会いました', type: '謙譲語', scene: '対面', explanation: '「会う」の謙譲語は「お目にかかる」。' },
+  { phrase: '担当者よりご説明させていただきます', plain: '担当者が説明します', type: '謙譲語', scene: '電話', explanation: 'させていただく形の謙譲語。自己行為を相手に許可を求める形で低める。' },
+  // 丁重語
+  { phrase: 'ただいま席を外しております', plain: '今、席にいません', type: '丁重語', scene: '電話', explanation: '「おります」は丁重語。聞き手に対して丁寧に自分の状態を述べる。謙譲語との違いは動作の対象が相手でない点。' },
+  { phrase: 'わたくしどもは存じておりません', plain: '私たちは知りません', type: '丁重語', scene: 'メール', explanation: '「存ずる」は丁重語（おります・参ります・申しますと同類）。' },
+  { phrase: '明日参ります', plain: '明日行きます', type: '丁重語', scene: '電話', explanation: '「参る」は丁重語。移動先が相手宅でも自分の行動を上品に表現。' },
+  { phrase: 'わたくしは田中と申します', plain: '私は田中です', type: '丁重語', scene: '対面', explanation: '「申す」は丁重語。自己紹介で自分の名前を上品に述べる。' },
+  { phrase: '本日はよろしゅうございます', plain: '今日はよいです', type: '丁重語', scene: '対面', explanation: '形容詞+ございますの形。丁重に状態を述べる。' },
+  { phrase: '少々お待ち申し上げております', plain: '少し待っています', type: '丁重語', scene: '電話', explanation: '申し上げておりますで自己の行為を上品に。聞き手への敬意が主でなく丁重さの表出。' },
+];
+
+let currentFilter = 'all';
+let questions = [];
+let current = 0;
+let score = 0;
+let highScore = parseInt(localStorage.getItem('keigoHS') || '0');
+let answered = false;
+
+function setFilter(f) {
+  currentFilter = f;
+  document.querySelectorAll('.filter-btn').forEach(b => {
+    b.className = b.className.replace('bg-green-700 text-white', 'bg-slate-600 text-slate-300');
+  });
+  const active = document.getElementById(`filter-${f}`);
+  active.className = active.className.replace('bg-slate-600 text-slate-300', 'bg-green-700 text-white');
+  startQuiz();
+}
+
+function getPool() {
+  if (currentFilter === 'all') return PHRASES;
+  return PHRASES.filter(p => p.scene === currentFilter);
+}
+
+function shuffle(arr) {
+  const a = [...arr];
+  for (let i = a.length-1; i > 0; i--) {
+    const j = Math.floor(Math.random()*(i+1));
+    [a[i], a[j]] = [a[j], a[i]];
+  }
+  return a;
+}
+
+function buildQuestions() {
+  const pool = shuffle(getPool());
+  return pool.slice(0, 10);
+}
+
+function startQuiz() {
+  questions = buildQuestions();
+  if (questions.length < 4) {
+    questions = shuffle(PHRASES).slice(0, 10);
+  }
+  current = 0;
+  score = 0;
+  answered = false;
+  document.getElementById('resultsArea').classList.add('hidden');
+  document.getElementById('quizArea').classList.remove('hidden');
+  document.getElementById('highScoreDisplay').textContent = highScore;
+  updateStats();
+  showQuestion();
+}
+
+function showQuestion() {
+  answered = false;
+  const q = questions[current];
+  document.getElementById('questionNum').textContent = `問題 ${current+1}/10`;
+  document.getElementById('progressBar').style.width = `${(current/10)*100}%`;
+  document.getElementById('phraseDisplay').textContent = `「${q.phrase}」`;
+  document.getElementById('plainDisplay').textContent = `平語: 「${q.plain}」`;
+  document.getElementById('sceneBadge').textContent = `📌 ${q.scene}`;
+  document.getElementById('feedbackArea').classList.add('hidden');
+  document.getElementById('nextBtn').classList.add('hidden');
+
+  const choicesArea = document.getElementById('choicesArea');
+  choicesArea.innerHTML = '';
+  TYPES.forEach(type => {
+    const btn = document.createElement('button');
+    btn.className = 'choice-btn bg-slate-700 hover:bg-slate-600 text-white font-bold py-3 px-2 rounded-lg text-sm';
+    btn.textContent = type;
+    btn.setAttribute('aria-label', `${type}を選択`);
+    btn.addEventListener('click', () => handleAnswer(type, q, btn));
+    choicesArea.appendChild(btn);
+  });
+}
+
+function handleAnswer(choice, q, clickedBtn) {
+  if (answered) return;
+  answered = true;
+  const isCorrect = choice === q.type;
+  if (isCorrect) score++;
+
+  document.querySelectorAll('.choice-btn').forEach(btn => {
+    btn.disabled = true;
+    if (btn.textContent === q.type) btn.classList.add('reveal');
+  });
+  if (!isCorrect) clickedBtn.classList.add('wrong');
+  else clickedBtn.classList.add('correct');
+
+  document.getElementById('feedbackArea').classList.remove('hidden');
+  document.getElementById('feedbackResult').textContent = isCorrect ? '✅ 正解！' : '❌ 不正解';
+  document.getElementById('feedbackResult').className = isCorrect ? 'font-bold text-lg text-green-400' : 'font-bold text-lg text-red-400';
+  const typeEl = document.getElementById('feedbackType');
+  typeEl.textContent = `正解: ${q.type}`;
+  typeEl.className = `text-sm font-semibold ${TYPE_COLORS[q.type] || 'text-white'}`;
+  document.getElementById('feedbackExplanation').textContent = q.explanation;
+  document.getElementById('nextBtn').classList.remove('hidden');
+  updateStats();
+}
+
+function nextQuestion() {
+  current++;
+  if (current >= questions.length || current >= 10) {
+    showResults();
+  } else {
+    showQuestion();
+  }
+}
+
+function showResults() {
+  if (score > highScore) { highScore = score; localStorage.setItem('keigoHS', highScore); }
+  document.getElementById('quizArea').classList.add('hidden');
+  document.getElementById('resultsArea').classList.remove('hidden');
+  document.getElementById('finalScore').textContent = score;
+  document.getElementById('progressBar').style.width = '100%';
+  const ranks = [
+    { min:10, msg:'🎌 敬語の達人！パーフェクト！', c:'text-yellow-300'},
+    { min:8,  msg:'🌟 とても優秀です！', c:'text-green-300'},
+    { min:5,  msg:'📖 合格ライン！さらに練習を', c:'text-blue-300'},
+    { min:0,  msg:'💪 復習してリトライ！', c:'text-red-300'},
+  ];
+  const r = ranks.find(x => score >= x.min);
+  const el = document.getElementById('rankMsg');
+  el.textContent = r.msg;
+  el.className = `text-lg font-bold ${r.c}`;
+  updateStats();
+}
+
+function updateStats() {
+  const shown = Math.min(current + (answered ? 1 : 0), 10);
+  document.getElementById('scoreDisplay').textContent = `${score}/${shown}`;
+  document.getElementById('highScoreDisplay').textContent = highScore;
+}
+
+document.getElementById('highScoreDisplay').textContent = highScore;
+startQuiz();
+</script>
+</body>
+</html>
